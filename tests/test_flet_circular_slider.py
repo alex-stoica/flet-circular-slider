@@ -1,6 +1,8 @@
 import pathlib
+import runpy
 import sys
 import unittest
+from unittest.mock import Mock, patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "flet_circular_slider" / "src"))
@@ -13,6 +15,20 @@ def build(**kwargs):
     slider = FletCircularSlider(**kwargs)
     slider.before_update()
     return slider
+
+
+class DemoTests(unittest.TestCase):
+    def test_demo_constructs_on_supported_flet(self):
+        page = Mock()
+        with patch("flet.run", side_effect=lambda main: main(page)):
+            runpy.run_path(str(ROOT / "main.py"))
+        page.add.assert_called_once()
+        sliders = [control for control in page.add.call_args.args
+                   if isinstance(control, FletCircularSlider)]
+        self.assertEqual(len(sliders), 7)
+        for slider in sliders:
+            slider.before_update()
+            slider.before_update()
 
 
 class CanonicalKeyTests(unittest.TestCase):
@@ -68,6 +84,39 @@ class ValidationTests(unittest.TestCase):
 
 
 class LabelFormatterTests(unittest.TestCase):
+    def test_repeated_updates_reuse_generated_labels(self):
+        calls = []
+        def formatter(value):
+            calls.append(value)
+            return str(value)
+        slider = build(min=0, max=10, divisions=2, label_formatter=formatter)
+        labels = slider.label_map
+        slider.value = 5
+        slider.before_update()
+        self.assertIs(slider.label_map, labels)
+        self.assertEqual(len(calls), 3)
+
+    def test_range_and_formatter_changes_refresh_labels(self):
+        slider = build(min=0, max=10, divisions=2, label_formatter=lambda v: f"{v:g}m")
+        slider.max = 20
+        slider.before_update()
+        self.assertEqual(slider.label_map, {"0": "0m", "10": "10m", "20": "20m"})
+        slider.label_formatter = lambda v: f"{v:g}h"
+        slider.before_update()
+        self.assertEqual(slider.label_map["20"], "20h")
+
+    def test_manual_map_still_conflicts_after_generation(self):
+        slider = build(divisions=2, label_formatter=str)
+        slider.label_map = {"0": "manual"}
+        with self.assertRaisesRegex(ValueError, "mutually exclusive"):
+            slider.before_update()
+
+    def test_removing_formatter_clears_generated_labels(self):
+        slider = build(divisions=2, label_formatter=str)
+        slider.label_formatter = None
+        slider.before_update()
+        self.assertIsNone(slider.label_map)
+
     def test_requires_divisions(self):
         with self.assertRaisesRegex(ValueError, "divisions"):
             build(label_formatter=str)

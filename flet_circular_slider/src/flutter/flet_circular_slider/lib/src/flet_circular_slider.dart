@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flet/flet.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 
@@ -30,6 +31,17 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   String? _lastFiredKey;
   String? _pendingKey;
   double? _pendingValue;
+  double? _dragInitialValue;
+  int _throttleMs = 0;
+  List<Object?>? _appearanceValues;
+  CircularSliderAppearance? _appearance;
+
+  void _cancelPending() {
+    _throttleTimer?.cancel();
+    _throttleTimer = null;
+    _pendingKey = null;
+    _pendingValue = null;
+  }
 
   void _fireChange(double value, String key) {
     if (key == _lastFiredKey) return;
@@ -38,15 +50,18 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   }
 
   void _flushPending() {
+    _throttleTimer = null;
     if (!mounted) return;
     if (_pendingValue != null && _pendingKey != null) {
       _fireChange(_pendingValue!, _pendingKey!);
       _pendingValue = null;
       _pendingKey = null;
+      _throttleTimer = Timer(Duration(milliseconds: _throttleMs), _flushPending);
     }
   }
 
   void _onChangeThrottled(double snapped, String key, int throttleMs) {
+    _throttleMs = throttleMs;
     if (_throttleTimer == null || !_throttleTimer!.isActive) {
       _fireChange(snapped, key);
       _pendingValue = null;
@@ -59,8 +74,17 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   }
 
   @override
+  void didUpdateWidget(FletCircularSliderControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.control.disabled) {
+      _cancelPending();
+      _dragInitialValue = null;
+    }
+  }
+
+  @override
   void dispose() {
-    _throttleTimer?.cancel();
+    _cancelPending();
     super.dispose();
   }
 
@@ -68,7 +92,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   Widget build(BuildContext context) {
     double min = widget.control.getDouble("min", 0)!;
     double max = widget.control.getDouble("max", 100)!;
-    double initialValue = widget.control.getDouble("value", 50)!;
+    double initialValue = _dragInitialValue ?? widget.control.getDouble("value", 50)!;
     double sliderSize = widget.control.getDouble("size", 150)!;
     double startAngle = widget.control.getDouble("start_angle", 150)!;
     double angleRange = widget.control.getDouble("angle_range", 240)!;
@@ -96,7 +120,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     bool hideShadow = widget.control.getBool("hide_shadow", false)!;
 
     // Disabled mode
-    bool disabled = widget.control.getBool("disabled", false)!;
+    bool disabled = widget.control.disabled;
 
     // Gradient colors for progress bar -- multi-color list takes priority
     List<Color> progressBarColors;
@@ -151,11 +175,15 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
       return ((value - min) / step).roundToDouble() * step + min;
     }
 
-    Widget myControl = SleekCircularSlider(
-      min: min,
-      max: max,
-      initialValue: initialValue.clamp(min, max),
-      appearance: CircularSliderAppearance(
+    final appearanceValues = <Object?>[
+      sliderSize, startAngle, angleRange, counterClockwise, animationEnabled,
+      animDurationMultiplier, trackWidth, progressBarWidth, handlerSize,
+      shadowWidth, trackColor, dotColor, shadowColor, hideShadow,
+      ...progressBarColors,
+    ];
+    if (!listEquals(_appearanceValues, appearanceValues)) {
+      _appearanceValues = appearanceValues;
+      _appearance = CircularSliderAppearance(
         size: sliderSize,
         startAngle: startAngle,
         angleRange: angleRange,
@@ -175,7 +203,14 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
           shadowColor: shadowColor,
           hideShadow: hideShadow,
         ),
-      ),
+      );
+    }
+
+    Widget myControl = SleekCircularSlider(
+      min: min,
+      max: max,
+      initialValue: initialValue.clamp(min, max),
+      appearance: _appearance!,
       onChange: disabled ? null : (double value) {
         double snapped = snapValue(value);
         String key = _canonicalKey(snapped);
@@ -186,14 +221,17 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
         }
       },
       onChangeStart: disabled ? null : (double value) {
+        _cancelPending();
+        _dragInitialValue = initialValue;
         _lastFiredKey = null;
         widget.control.triggerEvent("change_start", _canonicalKey(snapValue(value)));
       },
       onChangeEnd: disabled ? null : (double value) {
         double snapped = snapValue(value);
-        // Sync the dragged value back to the Python `value` property. Done only
-        // on drag end: mid-drag patches would rebuild SleekCircularSlider via
-        // initialValue and disrupt the gesture.
+        _cancelPending();
+        _fireChange(snapped, _canonicalKey(snapped));
+        _dragInitialValue = null;
+        // Commit after dragging; ignore backend echoes during the gesture.
         widget.control.updateProperties({"value": snapped});
         widget.control.triggerEvent("change_end", _canonicalKey(snapped));
       },
@@ -264,6 +302,15 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
       myControl = Opacity(opacity: 0.5, child: myControl);
     }
 
-    return LayoutControl(control: widget.control, child: myControl);
+    return LayoutControl(
+      control: widget.control,
+      child: Listener(
+        onPointerCancel: (_) {
+          _cancelPending();
+          _dragInitialValue = null;
+        },
+        child: RepaintBoundary(child: myControl),
+      ),
+    );
   }
 }

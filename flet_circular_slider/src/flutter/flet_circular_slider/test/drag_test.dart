@@ -1,0 +1,226 @@
+import 'dart:math' as math;
+
+import 'package:flet/flet.dart';
+import 'package:flet_circular_slider/src/flet_circular_slider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sleek_circular_slider/sleek_circular_slider.dart';
+
+class BackendStub implements FletBackend {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class RecordingControl extends Control {
+  final events = <String>[];
+  RecordingControl({int? throttle})
+    : super(
+        id: 1,
+        type: 'flet_circular_slider',
+        backend: BackendStub(),
+        properties: {
+          'value': 50.0,
+          'size': 200.0,
+          'divisions': 100,
+          'animation_enabled': false,
+          'hide_shadow': true,
+          'change_throttle_ms': throttle,
+        },
+      );
+
+  @override
+  void triggerEvent(String eventName, [dynamic data]) {
+    events.add('$eventName:$data');
+  }
+
+  @override
+  void updateProperties(
+    Map<String, dynamic> props, {
+    bool dart = true,
+    bool python = true,
+    bool notify = false,
+  }) {
+    properties.addAll(props);
+    events.add('sync:${props['value']}');
+  }
+}
+
+Widget host(RecordingControl control) => MaterialApp(
+  home: Center(child: FletCircularSliderControl(control: control)),
+);
+
+class PaintCounter extends CustomPainter {
+  int paints = 0;
+  @override
+  void paint(Canvas canvas, Size size) {
+    paints++;
+  }
+
+  @override
+  bool shouldRepaint(PaintCounter oldDelegate) => false;
+}
+
+void main() {
+  testWidgets('disabling a drag cancels pending events and accepts values', (
+    tester,
+  ) async {
+    final control = RecordingControl(throttle: 100);
+    await tester.pumpWidget(host(control));
+    final slider = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
+    slider.onChangeStart!(50);
+    slider.onChange!(60);
+    slider.onChange!(70);
+    control.properties.addAll({'disabled': true, 'value': 25.0});
+    await tester.pumpWidget(host(control));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(control.events.last, 'change:60');
+    expect(find.text('25'), findsOneWidget);
+  });
+
+  testWidgets('drag painting stays inside the slider', (tester) async {
+    final control = RecordingControl();
+    final painter = PaintCounter();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: CustomPaint(
+            painter: painter,
+            child: FletCircularSliderControl(control: control),
+          ),
+        ),
+      ),
+    );
+    final paints = painter.paints;
+    final center = tester.getCenter(find.byType(SleekCircularSlider));
+    final gesture = await tester.startGesture(center + const Offset(0, -90));
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(center + const Offset(90, 0));
+    await tester.pump();
+    expect(painter.paints, paints);
+    await gesture.up();
+  });
+
+  testWidgets('cancellation permits later programmatic updates', (
+    tester,
+  ) async {
+    final control = RecordingControl(throttle: 100);
+    await tester.pumpWidget(host(control));
+    final center = tester.getCenter(find.byType(SleekCircularSlider));
+    final gesture = await tester.startGesture(center + const Offset(0, -90));
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(center + const Offset(90, 0));
+    await gesture.cancel();
+    control.properties['value'] = 25.0;
+    await tester.pumpWidget(host(control));
+    expect(find.text('25'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(control.events.where((e) => e.startsWith('change_end')), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('trailing changes retain the throttle interval', (tester) async {
+    final control = RecordingControl(throttle: 100);
+    await tester.pumpWidget(host(control));
+    final slider = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
+    slider.onChangeStart!(50);
+    slider.onChange!(60);
+    slider.onChange!(70);
+    await tester.pump(const Duration(milliseconds: 100));
+    slider.onChange!(80);
+    expect(control.events.last, 'change:70');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(control.events.last, 'change:80');
+    slider.onChangeEnd!(80);
+  });
+
+  testWidgets('release flushes final change before end with no late events', (
+    tester,
+  ) async {
+    final control = RecordingControl(throttle: 100);
+    await tester.pumpWidget(host(control));
+    final slider = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
+    slider.onChangeStart!(50);
+    slider.onChange!(60);
+    slider.onChange!(70);
+    slider.onChangeEnd!(75);
+    expect(control.events, [
+      'change_start:50',
+      'change:60',
+      'change:75',
+      'sync:75.0',
+      'change_end:75',
+    ]);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(control.events.last, 'change_end:75');
+  });
+
+  testWidgets('a new drag discards pending changes from the previous drag', (
+    tester,
+  ) async {
+    final control = RecordingControl(throttle: 100);
+    await tester.pumpWidget(host(control));
+    final slider = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
+    slider.onChangeStart!(50);
+    slider.onChange!(60);
+    slider.onChange!(70);
+    slider.onChangeStart!(80);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(control.events.last, 'change_start:80');
+  });
+
+  testWidgets('counter-clockwise dragging survives backend rebuilds', (
+    tester,
+  ) async {
+    final control = RecordingControl();
+    control.properties['counter_clockwise'] = true;
+    await tester.pumpWidget(host(control));
+    final center = tester.getCenter(find.byType(SleekCircularSlider));
+    Offset point(double degrees) =>
+        center +
+        Offset(
+          90 * math.cos(degrees * math.pi / 180),
+          90 * math.sin(degrees * math.pi / 180),
+        );
+    final gesture = await tester.startGesture(point(30));
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(point(-6));
+    await tester.pump();
+    expect(find.text('65'), findsOneWidget);
+    control.properties['value'] = 20.0;
+    await tester.pumpWidget(host(control));
+    expect(find.text('65'), findsOneWidget);
+    await gesture.up();
+    await tester.pump();
+    expect(control.properties['value'], 65.0);
+  });
+
+  testWidgets('backend echoes cannot pull an active drag backwards', (
+    tester,
+  ) async {
+    final control = RecordingControl();
+    await tester.pumpWidget(host(control));
+    final center = tester.getCenter(find.byType(SleekCircularSlider));
+    final gesture = await tester.startGesture(center + const Offset(0, -90));
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(
+      center +
+          Offset(90 * math.cos(-0.3 * math.pi), 90 * math.sin(-0.3 * math.pi)),
+    );
+    await tester.pump();
+    expect(find.text('65'), findsOneWidget);
+    control.properties['value'] = 20.0;
+    await tester.pumpWidget(host(control));
+    expect(find.text('65'), findsOneWidget);
+    await gesture.up();
+    await tester.pump();
+    expect(control.properties['value'], 65.0);
+  });
+}

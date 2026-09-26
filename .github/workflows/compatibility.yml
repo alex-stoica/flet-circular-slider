@@ -36,13 +36,27 @@ jobs:
 
   flutter:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flutter-version: "3.41.4"
+            flet-version: "0.82.0"
+          - flutter-version: "3.44.4"
+            flet-version: "latest"
     steps:
       - uses: actions/checkout@v6
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: "3.41.4"
+          flutter-version: ${{ matrix.flutter-version }}
+
+      - name: Select minimum Flet
+        if: matrix.flet-version != 'latest'
+        working-directory: flet_circular_slider/src/flutter/flet_circular_slider
+        run: |
+          printf 'dependency_overrides:\n  flet: %s\n' '${{ matrix.flet-version }}' > pubspec_overrides.yaml
 
       - name: Resolve Flutter extension dependencies
         working-directory: flet_circular_slider/src/flutter/flet_circular_slider
@@ -51,3 +65,7 @@ jobs:
       - name: Analyze Flutter extension
         working-directory: flet_circular_slider/src/flutter/flet_circular_slider
         run: flutter analyze
+
+      - name: Test dragging
+        working-directory: flet_circular_slider/src/flutter/flet_circular_slider
+        run: flutter test

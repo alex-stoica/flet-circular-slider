@@ -104,12 +104,11 @@ def main(page: ft.Page):
 
     def toggle_disabled(_e):
         disabled_slider.disabled = not disabled_slider.disabled
-        disabled_slider.update()
         state = "disabled" if disabled_slider.disabled else "enabled"
         disabled_status.value = f"Slider is {state}"
-        disabled_status.update()
+        page.update(disabled_slider, disabled_status)
 
-    toggle_btn = ft.ElevatedButton("Toggle disabled", on_click=toggle_disabled)
+    toggle_btn = ft.Button("Toggle disabled", on_click=toggle_disabled)
 
     # -- 5. Programmatic update --
     prog_status = ft.Text("Press a button", color="#888888", size=14)
@@ -130,13 +129,18 @@ def main(page: ft.Page):
     def set_value(val):
         def handler(_e):
             prog_slider.value = val
-            prog_slider.update()
             prog_status.value = f"Set to {val}"
-            prog_status.update()
+            page.update(prog_slider, prog_status)
         return handler
 
+    def read_value(_e):
+        # Read the released value without an on_change handler.
+        prog_status.value = f"Python reads .value = {prog_slider.value}"
+        prog_status.update()
+
     prog_buttons = ft.Row(
-        [ft.ElevatedButton(str(v), on_click=set_value(v)) for v in [0, 25, 50, 75, 100]],
+        [ft.Button(str(v), on_click=set_value(v)) for v in [0, 25, 50, 75, 100]]
+        + [ft.Button("Read .value", on_click=read_value)],
         alignment=ft.MainAxisAlignment.CENTER,
         wrap=True,
     )
@@ -160,9 +164,8 @@ def main(page: ft.Page):
     def on_ctrl_change(e):
         v = int(float(e.data))
         big_slider.value = v
-        big_slider.update()
         ctrl_status.value = f"Controller -> {v}"
-        ctrl_status.update()
+        page.update(big_slider, ctrl_status)
 
     ctrl_slider = FletCircularSlider(
         min=0,

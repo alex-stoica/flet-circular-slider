@@ -8,17 +8,15 @@ A circular/radial slider control for [Flet](https://flet.dev), wrapping the [sle
 pip install flet-circular-slider
 ```
 
-Then register it as a Flet extension in your project's `pyproject.toml` so the Flutter widget gets compiled:
+Declare the dependency in your app's `pyproject.toml`:
 
 ```toml
 [project]
-dependencies = ["flet-circular-slider>=0.6.0"]
-
-[tool.flet.dev_packages]
-flet-circular-slider = ">=0.5.0"
+dependencies = ["flet>=0.82.0", "flet-circular-slider"]
 ```
 
-Then run `flet build` (see [Building](#building) below). `flet run` alone won't compile extensions -- you'll get "Unknown control" without a build step.
+Run `flet build` to compile the extension. For local development, use this
+repository's `tool.flet.dev_packages` path and source exclusion.
 
 ## Quick Start
 
@@ -31,7 +29,7 @@ def main(page: ft.Page):
 
     slider = FletCircularSlider(
         min=0, max=100, value=25, size=200,
-        on_change=lambda e: print(int(e.data)),
+        on_change=lambda e: print(float(e.data)),
     )
     page.add(slider)
 
@@ -51,7 +49,8 @@ slider.value = 75
 slider.update()  # slider animates to 75
 ```
 
-This works for dashboards, timers, or any scenario where Python drives the value. The sync is two-way: when the user finishes a drag, `slider.value` already holds the new value. See the root **[main.py](main.py)** demo app for a full showcase with all features.
+Dragging stays native; delayed Python updates cannot move an active handle backwards.
+On release, `slider.value` is synchronized. See [main.py](main.py).
 
 ## Label Formatting
 
@@ -135,7 +134,7 @@ Individual examples in **[examples/](examples/)**:
 | `disabled` | `bool` | `False` | Disable interaction (dims to 50% opacity) |
 | | | | |
 | `divisions` | `int` | none | Snap reported value and display to N steps (knob tracks continuously) |
-| `change_throttle_ms` | `int` | none | Throttle `on_change` events (milliseconds) |
+| `change_throttle_ms` | `int` | none | Rate-limit changes; flush the final value before drag-end |
 | | | | |
 | `inner_text` | `str` | raw value | Center text (`{value}` placeholder) |
 | `top_label` | `str` | none | Label above center |

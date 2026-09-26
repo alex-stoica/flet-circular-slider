@@ -120,7 +120,13 @@ class FletCircularSlider(ft.LayoutControl):
             raise ValueError("progress_bar_colors requires at least 2 colors")
 
         # --- Label formatter ---
-        if self.label_formatter is not None and self.label_map is not None:
+        generated = getattr(self, "_generated_label_map", None)
+        if self.label_formatter is None:
+            if generated is not None and self.label_map is generated:
+                self.label_map = None
+            self._generated_label_map = None
+        if (self.label_formatter is not None and self.label_map is not None
+                and self.label_map is not generated):
             raise ValueError(
                 "label_formatter and label_map are mutually exclusive -- "
                 "label_formatter generates label_map automatically"
@@ -129,18 +135,21 @@ class FletCircularSlider(ft.LayoutControl):
             if self.divisions is not None and self.divisions > 0:
                 cache_key = (self.min, self.max, self.divisions)
                 if (getattr(self, "_label_cache_key", None) == cache_key
-                        and getattr(self, "_label_cache_fn", None) is self.label_formatter):
+                        and getattr(self, "_label_cache_fn", None) is self.label_formatter
+                        and self.label_map is generated and generated is not None):
                     return
                 step = (self.max - self.min) / self.divisions
-                self.label_map = {}
+                labels = {}
                 for i in range(self.divisions + 1):
                     val = self.min + i * step
                     try:
-                        self.label_map[_canonical_key(val)] = self.label_formatter(val)
+                        labels[_canonical_key(val)] = self.label_formatter(val)
                     except Exception as exc:
                         raise ValueError(
                             f"label_formatter raised {type(exc).__name__} for value {val}: {exc}"
                         ) from exc
+                self.label_map = labels
+                self._generated_label_map = labels
                 self._label_cache_key = cache_key
                 self._label_cache_fn = self.label_formatter
             else:

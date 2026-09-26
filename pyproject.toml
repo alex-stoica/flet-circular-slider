@@ -4,12 +4,12 @@ version = "0.1.0"
 description = "Demo app for flet-circular-slider"
 requires-python = ">=3.11"
 dependencies = [
-    "flet>=0.80.5",
+    "flet>=0.82.0",
     "flet-circular-slider",
 ]
 
 [tool.flet.app]
-exclude = ["flet_circular_slider"]
+exclude = ["flet_circular_slider", "examples", "tests", "insights"]
 
 [tool.flet.dev_packages]
 flet-circular-slider = "flet_circular_slider"
