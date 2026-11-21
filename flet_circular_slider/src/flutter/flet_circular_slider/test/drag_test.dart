@@ -61,6 +61,17 @@ class PaintCounter extends CustomPainter {
 }
 
 void main() {
+  testWidgets('gradient colors resolve through Flet', (tester) async {
+    final control = RecordingControl();
+    control.properties['progress_bar_colors'] = ['#ff0000', '#0000ff'];
+    await tester.pumpWidget(host(control));
+    final slider = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
+    expect(slider.appearance.customColors!.progressBarColors,
+        [const Color(0xffff0000), const Color(0xff0000ff)]);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('disabling a drag cancels pending events and accepts values', (
     tester,
   ) async {

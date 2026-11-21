@@ -126,11 +126,20 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     List<Color> progressBarColors;
     List? rawBarColors = widget.control.get("progress_bar_colors");
     if (rawBarColors != null && rawBarColors.isNotEmpty) {
-      ThemeData theme = Theme.of(context);
-      progressBarColors = rawBarColors
-          .map((c) => parseColor(c.toString(), theme))
-          .whereType<Color>()
-          .toList();
+      final colors = Control(
+        id: widget.control.id,
+        type: widget.control.type,
+        backend: widget.control.backend,
+        properties: {
+          for (var i = 0; i < rawBarColors.length; i++)
+            '$i': rawBarColors[i].toString(),
+        },
+      );
+      progressBarColors = [
+        for (var i = 0; i < rawBarColors.length; i++)
+          colors.getColor('$i', context),
+      ].whereType<Color>().toList();
+      colors.dispose();
       if (progressBarColors.length < 2) {
         progressBarColors = [const Color(0xFF1E003B), const Color(0xFFEC008A), const Color(0xFF6285DA)];
       }
