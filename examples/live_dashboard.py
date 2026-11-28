@@ -36,8 +36,7 @@ def main(page: ft.Page):
     )
 
     def _on_main_drag(e):
-        v = int(e.data)
-        status.value = f"Dragged to {v}"
+        status.value = f"Dragged to {e.data}"
         status.update()
 
     # --- Controller slider ---
@@ -55,10 +54,9 @@ def main(page: ft.Page):
     )
 
     def _on_controller(e):
-        v = int(e.data)
-        slider.value = v
+        slider.value = float(e.data)
         slider.update()
-        status.value = f"Controller: {v}"
+        status.value = f"Controller: {e.data}"
         status.update()
 
     # --- Colored preset squares ---

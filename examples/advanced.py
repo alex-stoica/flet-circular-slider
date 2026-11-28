@@ -12,8 +12,7 @@ def main(page: ft.Page):
     status = ft.Text("Drag the slider", color="#888888", size=14)
 
     def on_change(e):
-        val = int(e.data)
-        status.value = f"Level: {val}%"
+        status.value = f"Level: {e.data}%"
         status.update()
 
     def on_change_start(e):

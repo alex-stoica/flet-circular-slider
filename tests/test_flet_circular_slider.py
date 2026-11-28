@@ -18,6 +18,31 @@ def build(**kwargs):
 
 
 class DemoTests(unittest.TestCase):
+    def example_controls(self, filename):
+        page = Mock()
+        with patch("flet.run", side_effect=lambda main: main(page)):
+            runpy.run_path(str(ROOT / "examples" / filename))
+        return page.add.call_args.args
+
+    def test_continuous_examples_display_drag_values(self):
+        for filename, template in [("basic.py", "Value: {}"), ("advanced.py", "Level: {}%")]:
+            with self.subTest(filename=filename), patch("flet.Control.update"):
+                slider, status = self.example_controls(filename)
+                for value in ("25", "25.5"):
+                    slider.on_change(Mock(data=value))
+                    self.assertEqual(status.value, template.format(value))
+
+    def test_controllers_forward_fractional_drag_values(self):
+        for filename in ("main.py", "live_dashboard.py"):
+            with self.subTest(filename=filename), patch("flet.Control.update"):
+                _, slider, status, controller_row, *_ = self.example_controls(filename)
+                controller = controller_row.controls[0].controls[0]
+                slider.on_change(Mock(data="25.5"))
+                self.assertEqual(status.value, "Dragged to 25.5")
+                controller.on_change(Mock(data="37.125"))
+                self.assertEqual(slider.value, 37.125)
+                self.assertEqual(status.value, "Controller: 37.125")
+
     def test_demo_constructs_on_supported_flet(self):
         page = Mock()
         with patch("flet.run", side_effect=lambda main: main(page)):
