@@ -1,6 +1,6 @@
 [project]
 name = "flet-circular-slider"
-version = "0.8.1"
+version = "0.8.2"
 description = "Circular/radial slider control for Flet, wrapping sleek_circular_slider Flutter package"
 authors = [
     { name = "Alex Stoica" }
@@ -10,7 +10,6 @@ license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.11"
 classifiers = [
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -23,9 +22,12 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/alex-stoica/flet-circular-slider"
 
+[tool.hatch.build]
+exclude = ["**/build/**", "**/.dart_tool/**", "**/__pycache__/**", "**/pubspec.lock", "**/pubspec_overrides.yaml", "**/.flutter-plugins-dependencies"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/flet_circular_slider", "src/flutter"]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"

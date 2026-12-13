@@ -32,6 +32,8 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   String? _pendingKey;
   double? _pendingValue;
   double? _dragInitialValue;
+  int? _pointer;
+  int _epoch = 0;
   int _throttleMs = 0;
   List<Object?>? _appearanceValues;
   CircularSliderAppearance? _appearance;
@@ -76,7 +78,9 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   @override
   void didUpdateWidget(FletCircularSliderControl oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.control.disabled) {
+    if (widget.control.disabled || oldWidget.control != widget.control) {
+      _epoch++;
+      _pointer = null;
       _cancelPending();
       _dragInitialValue = null;
     }
@@ -90,6 +94,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
 
   @override
   Widget build(BuildContext context) {
+    final epoch = _epoch;
     double min = widget.control.getDouble("min", 0)!;
     double max = widget.control.getDouble("max", 100)!;
     double initialValue = _dragInitialValue ?? widget.control.getDouble("value", 50)!;
@@ -216,11 +221,13 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     }
 
     Widget myControl = SleekCircularSlider(
+      key: ValueKey(epoch),
       min: min,
       max: max,
       initialValue: initialValue.clamp(min, max),
       appearance: _appearance!,
       onChange: disabled ? null : (double value) {
+        if (!mounted || epoch != _epoch || _dragInitialValue == null) return;
         double snapped = snapValue(value);
         String key = _canonicalKey(snapped);
         if (throttleMs != null && throttleMs > 0) {
@@ -230,12 +237,14 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
         }
       },
       onChangeStart: disabled ? null : (double value) {
+        if (!mounted || epoch != _epoch) return;
         _cancelPending();
         _dragInitialValue = initialValue;
         _lastFiredKey = null;
         widget.control.triggerEvent("change_start", _canonicalKey(snapValue(value)));
       },
       onChangeEnd: disabled ? null : (double value) {
+        if (!mounted || epoch != _epoch || _dragInitialValue == null) return;
         double snapped = snapValue(value);
         _cancelPending();
         _fireChange(snapped, _canonicalKey(snapped));
@@ -314,9 +323,21 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     return LayoutControl(
       control: widget.control,
       child: Listener(
-        onPointerCancel: (_) {
+        onPointerDown: (event) => _pointer ??= event.pointer,
+        onPointerUp: (event) {
+          if (event.pointer == _pointer) _pointer = null;
+        },
+        onPointerCancel: (event) {
+          if (event.pointer != _pointer) return;
+          _pointer = null;
+          final initial = _dragInitialValue;
+          if (initial == null) return;
           _cancelPending();
           _dragInitialValue = null;
+          final restored = snapValue(initial);
+          if (_lastFiredKey != null) _fireChange(restored, _canonicalKey(restored));
+          widget.control.updateProperties({"value": restored});
+          setState(() => _epoch++);
         },
         child: RepaintBoundary(child: myControl),
       ),

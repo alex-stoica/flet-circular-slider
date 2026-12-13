@@ -234,4 +234,24 @@ void main() {
     await tester.pump();
     expect(control.properties['value'], 65.0);
   });
+  testWidgets('cancel restores the value and ignores late callbacks', (tester) async {
+    final control = RecordingControl(throttle: 100);
+    await tester.pumpWidget(host(control));
+    final finder = find.byType(SleekCircularSlider);
+    final slider = tester.widget<SleekCircularSlider>(finder);
+    final gesture = await tester.startGesture(tester.getCenter(finder) + const Offset(0, -90));
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveBy(const Offset(65, 30));
+    await tester.pump();
+    await gesture.cancel();
+    await tester.pump();
+    final count = control.events.length;
+    expect(control.events.last, 'sync:50.0');
+    slider.onChange!(90);
+    slider.onChangeEnd!(90);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(control.events, hasLength(count));
+    expect(control.properties['value'], 50);
+    expect(find.text('50'), findsOneWidget);
+  });
 }
