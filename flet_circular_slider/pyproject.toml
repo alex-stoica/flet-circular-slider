@@ -1,10 +1,8 @@
 [project]
 name = "flet-circular-slider"
-version = "0.8.2"
+version = "0.8.3"
 description = "Circular/radial slider control for Flet, wrapping sleek_circular_slider Flutter package"
-authors = [
-    { name = "Alex Stoica" }
-]
+authors = [{name = "alex-stoica"}]
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"

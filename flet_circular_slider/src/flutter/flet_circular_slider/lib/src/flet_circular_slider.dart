@@ -6,12 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 
 String _canonicalKey(double val) {
-  if (val == val.roundToDouble() && val.abs() < 1e15) {
-    return val.toInt().toString();
-  }
-  return val.toStringAsFixed(10)
-      .replaceAll(RegExp(r'0+$'), '')
-      .replaceAll(RegExp(r'\.$'), '');
+  if (val == 0) return '0';
+  final text = val.toString();
+  return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
 }
 
 class FletCircularSliderControl extends StatefulWidget {
@@ -186,7 +183,8 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
 
     double snapValue(double value) {
       if (step == null) return value;
-      return ((value - min) / step).roundToDouble() * step + min;
+      final index = ((value - min) / step).roundToDouble();
+      return index == divisions ? max : index * step + min;
     }
 
     final appearanceValues = <Object?>[

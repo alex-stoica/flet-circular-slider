@@ -1,4 +1,6 @@
+import math
 from dataclasses import field
+from decimal import Decimal
 from typing import Callable, Optional
 
 import flet as ft
@@ -6,9 +8,12 @@ from flet.controls.control_event import ControlEventHandler
 
 
 def _canonical_key(val: float) -> str:
-    if val == int(val):
-        return str(int(val))
-    return f"{val:.10f}".rstrip("0").rstrip(".")
+    if not val:
+        return "0"
+    text = repr(float(val))
+    if 1e-6 <= abs(val) < 1e21:
+        return format(Decimal(text), "f").removesuffix(".0")
+    return text.replace("e-0", "e-")
 
 
 @ft.control("flet_circular_slider")
@@ -86,12 +91,21 @@ class FletCircularSlider(ft.LayoutControl):
         super().before_update()
 
         # --- Property validation ---
-        if self.min >= self.max:
+        for name in ("min", "max", "value", "size", "start_angle", "angle_range",
+                     "anim_duration_multiplier"):
+            value = getattr(self, name)
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if not math.isfinite(self.max - self.min) or self.min >= self.max:
             raise ValueError(f"min ({self.min}) must be less than max ({self.max})")
         self.value = max(self.min, min(self.max, self.value))
 
-        if self.divisions is not None and self.divisions <= 0:
+        if self.divisions is not None and (type(self.divisions) is not int or self.divisions <= 0):
             raise ValueError(f"divisions must be positive, got {self.divisions}")
+        if self.divisions:
+            step = (self.max - self.min) / self.divisions
+            if not step or self.min + step == self.min or self.max - step == self.max:
+                raise ValueError("divisions exceed floating-point precision")
         if self.size <= 0:
             raise ValueError(f"size must be positive, got {self.size}")
         if not (0 <= self.start_angle < 360):
@@ -105,10 +119,10 @@ class FletCircularSlider(ft.LayoutControl):
         for attr in ("progress_bar_width", "track_width", "handler_size", "shadow_width",
                      "inner_text_size", "top_label_size", "bottom_label_size"):
             v = getattr(self, attr)
-            if v is not None and v <= 0:
+            if v is not None and (not math.isfinite(v) or v <= 0):
                 raise ValueError(f"{attr} must be positive, got {v}")
 
-        if self.change_throttle_ms is not None and self.change_throttle_ms <= 0:
+        if self.change_throttle_ms is not None and (type(self.change_throttle_ms) is not int or self.change_throttle_ms <= 0):
             raise ValueError(f"change_throttle_ms must be positive, got {self.change_throttle_ms}")
 
         for attr in ("inner_text_font_weight", "top_label_font_weight", "bottom_label_font_weight"):
@@ -141,9 +155,12 @@ class FletCircularSlider(ft.LayoutControl):
                 step = (self.max - self.min) / self.divisions
                 labels = {}
                 for i in range(self.divisions + 1):
-                    val = self.min + i * step
+                    val = self.max if i == self.divisions else self.min + i * step
+                    key = _canonical_key(val)
+                    if key in labels:
+                        raise ValueError("divisions produce duplicate labels")
                     try:
-                        labels[_canonical_key(val)] = self.label_formatter(val)
+                        labels[key] = self.label_formatter(val)
                     except Exception as exc:
                         raise ValueError(
                             f"label_formatter raised {type(exc).__name__} for value {val}: {exc}"

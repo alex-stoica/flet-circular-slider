@@ -17,6 +17,21 @@ def build(**kwargs):
     return slider
 
 
+class PrecisionTests(unittest.TestCase):
+    def test_tiny_steps_do_not_collide(self):
+        slider = build(min=0, max=1e-10, divisions=4, label_formatter=str)
+        self.assertEqual(len(slider.label_map), 5)
+        self.assertEqual([float(k) for k in slider.label_map], [0, 2.5e-11, 5e-11, 7.5e-11, 1e-10])
+
+    def test_invalid_geometry(self):
+        for options in ({"value": float("nan")}, {"size": float("inf")},
+                        {"handler_size": float("nan")}, {"divisions": True},
+                        {"divisions": 1.5}, {"min": -1e308, "max": 1e308},
+                        {"min": 0.0, "max": 5e-324, "divisions": 2}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                build(**options)
+
+
 class DemoTests(unittest.TestCase):
     def example_controls(self, filename):
         page = Mock()

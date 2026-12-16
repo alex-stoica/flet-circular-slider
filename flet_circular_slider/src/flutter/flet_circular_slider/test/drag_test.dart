@@ -61,6 +61,20 @@ class PaintCounter extends CustomPainter {
 }
 
 void main() {
+  testWidgets('tiny divisions emit distinct values', (tester) async {
+    final control = RecordingControl();
+    control.properties.addAll({'min': 0.0, 'max': 1e-10, 'value': 0.0, 'divisions': 4});
+    await tester.pumpWidget(host(control));
+    final slider = tester.widget<SleekCircularSlider>(find.byType(SleekCircularSlider));
+    slider.onChangeStart!(0);
+    for (final value in [0.0, 2.5e-11, 5e-11, 7.5e-11, 1e-10]) {
+      slider.onChange!(value);
+    }
+    final values = control.events.where((e) => e.startsWith('change:'));
+    expect(values.map((e) => double.parse(e.split(':').last)).toList(),
+        [0.0, 2.5e-11, 5e-11, 7.5e-11, 1e-10]);
+  });
+
   testWidgets('gradient colors resolve through Flet', (tester) async {
     final control = RecordingControl();
     control.properties['progress_bar_colors'] = ['#ff0000', '#0000ff'];
