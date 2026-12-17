@@ -31,6 +31,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   double? _dragInitialValue;
   int? _pointer;
   int _epoch = 0;
+  Object? _geometry;
   int _throttleMs = 0;
   List<Object?>? _appearanceValues;
   CircularSliderAppearance? _appearance;
@@ -76,11 +77,15 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   void didUpdateWidget(FletCircularSliderControl oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.control.disabled || oldWidget.control != widget.control) {
-      _epoch++;
-      _pointer = null;
-      _cancelPending();
-      _dragInitialValue = null;
+      _invalidateGesture();
     }
+  }
+
+  void _invalidateGesture() {
+    _epoch++;
+    _pointer = null;
+    _cancelPending();
+    _dragInitialValue = null;
   }
 
   @override
@@ -91,14 +96,20 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
 
   @override
   Widget build(BuildContext context) {
-    final epoch = _epoch;
     double min = widget.control.getDouble("min", 0)!;
     double max = widget.control.getDouble("max", 100)!;
-    double initialValue = _dragInitialValue ?? widget.control.getDouble("value", 50)!;
     double sliderSize = widget.control.getDouble("size", 150)!;
     double startAngle = widget.control.getDouble("start_angle", 150)!;
     double angleRange = widget.control.getDouble("angle_range", 240)!;
     bool counterClockwise = widget.control.getBool("counter_clockwise", false)!;
+    final divisions = widget.control.getInt("divisions");
+    final geometry = (
+      min, max, sliderSize, startAngle, angleRange, counterClockwise, divisions,
+    );
+    if (_geometry != null && geometry != _geometry) _invalidateGesture();
+    _geometry = geometry;
+    final epoch = _epoch;
+    final initialValue = _dragInitialValue ?? widget.control.getDouble("value", 50)!;
     bool animationEnabled = widget.control.getBool("animation_enabled", true)!;
     double animDurationMultiplier = widget.control.getDouble("anim_duration_multiplier", 1.0)!;
 
@@ -178,7 +189,6 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     int? throttleMs = widget.control.getInt("change_throttle_ms");
 
     // Local snap function -- replaces instance method, avoids re-reading control properties per frame
-    int? divisions = widget.control.getInt("divisions");
     double? step = (divisions != null && divisions > 0) ? (max - min) / divisions : null;
 
     double snapValue(double value) {
@@ -332,7 +342,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
           if (initial == null) return;
           _cancelPending();
           _dragInitialValue = null;
-          final restored = snapValue(initial);
+          final restored = initial;
           if (_lastFiredKey != null) _fireChange(restored, _canonicalKey(restored));
           widget.control.updateProperties({"value": restored});
           setState(() => _epoch++);

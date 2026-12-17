@@ -61,6 +61,42 @@ class PaintCounter extends CustomPainter {
 }
 
 void main() {
+  testWidgets('changing the arc preserves value and invalidates old gestures', (tester) async {
+    final control = RecordingControl();
+    await tester.pumpWidget(host(control));
+    expect(find.text('50'), findsOneWidget);
+    final old = tester.widget<SleekCircularSlider>(find.byType(SleekCircularSlider));
+    control.properties['angle_range'] = 120.0;
+    await tester.pumpWidget(host(control));
+    expect(find.text('50'), findsOneWidget);
+    old.onChangeStart!(50);
+    old.onChangeEnd!(75);
+    expect(control.events, isEmpty);
+    final current = tester.widget<SleekCircularSlider>(find.byType(SleekCircularSlider));
+    current.onChangeStart!(50);
+    current.onChange!(60);
+    control.properties.addAll({'start_angle': 30.0, 'value': 35.0});
+    await tester.pumpWidget(host(control));
+    current.onChangeEnd!(75);
+    expect(find.text('35'), findsOneWidget);
+    expect(control.events.where((e) => e.startsWith('change_end')), isEmpty);
+  });
+
+  testWidgets('cancel preserves off-grid model values', (tester) async {
+    final control = RecordingControl();
+    control.properties.addAll({'value': 52.0, 'divisions': 10});
+    await tester.pumpWidget(host(control));
+    final center = tester.getCenter(find.byType(SleekCircularSlider));
+    final drag = await tester.startGesture(center + const Offset(0, -90));
+    await drag.moveTo(center + const Offset(90, 0));
+    await tester.pump();
+    await drag.cancel();
+    await tester.pump();
+    expect(control.events, contains('sync:52.0'));
+    expect(control.properties['value'], 52.0);
+    expect(find.text('50'), findsOneWidget);
+  });
+
   testWidgets('tiny divisions emit distinct values', (tester) async {
     final control = RecordingControl();
     control.properties.addAll({'min': 0.0, 'max': 1e-10, 'value': 0.0, 'divisions': 4});

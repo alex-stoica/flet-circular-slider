@@ -1,6 +1,6 @@
 name: flet_circular_slider
 description: Flet extension wrapping sleek_circular_slider Flutter package
-version: 0.8.3
+version: 0.8.4
 publish_to: none
 
 environment:
