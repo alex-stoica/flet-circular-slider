@@ -54,7 +54,7 @@ On release, `slider.value` is synchronized. See [main.py](main.py).
 
 ## Label Formatting
 
-Use `label_formatter` to transform the numeric value into any string. The callback runs once per step at build time, so the slider displays your formatted labels (e.g. "1h 30m") instead of raw numbers.
+`label_formatter` formats each step. For stable labels enable `cache_labels`. Clear `label_map` to refresh.
 
 ```python
 def format_duration(minutes: float) -> str:
@@ -74,7 +74,7 @@ slider = FletCircularSlider(
 )
 ```
 
-`divisions` is required when using `label_formatter` -- it controls how many labels are pre-computed and sent to the Flutter side.
+Formatting requires `divisions`. `on_change_cancel` reports reason and value as JSON.
 
 ## Demo app
 

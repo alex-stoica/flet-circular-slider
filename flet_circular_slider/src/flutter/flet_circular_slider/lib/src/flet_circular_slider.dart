@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flet/flet.dart';
 import 'package:flutter/foundation.dart';
@@ -77,11 +78,21 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
   void didUpdateWidget(FletCircularSliderControl oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.control.disabled || oldWidget.control != widget.control) {
-      _invalidateGesture();
+      _invalidateGesture(widget.control.disabled ? 'disabled' : 'replaced', oldWidget.control);
     }
   }
 
-  void _invalidateGesture() {
+  void _cancelEvent(Control control, String reason, double value) {
+    control.triggerEvent('change_cancel', jsonEncode({'reason': reason, 'value': value}));
+  }
+
+  void _invalidateGesture(String reason, Control control) {
+    if (_dragInitialValue != null) {
+      final restored = control.getDouble('value', _dragInitialValue)!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _cancelEvent(control, reason, restored);
+      });
+    }
     _epoch++;
     _pointer = null;
     _cancelPending();
@@ -106,7 +117,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     final geometry = (
       min, max, sliderSize, startAngle, angleRange, counterClockwise, divisions,
     );
-    if (_geometry != null && geometry != _geometry) _invalidateGesture();
+    if (_geometry != null && geometry != _geometry) _invalidateGesture('geometry', widget.control);
     _geometry = geometry;
     final epoch = _epoch;
     final initialValue = _dragInitialValue ?? widget.control.getDouble("value", 50)!;
@@ -247,7 +258,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
       onChangeStart: disabled ? null : (double value) {
         if (!mounted || epoch != _epoch) return;
         _cancelPending();
-        _dragInitialValue = initialValue;
+        _dragInitialValue = widget.control.getDouble('value', initialValue)!;
         _lastFiredKey = null;
         widget.control.triggerEvent("change_start", _canonicalKey(snapValue(value)));
       },
@@ -345,6 +356,7 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
           final restored = initial;
           if (_lastFiredKey != null) _fireChange(restored, _canonicalKey(restored));
           widget.control.updateProperties({"value": restored});
+          _cancelEvent(widget.control, 'pointer', restored);
           setState(() => _epoch++);
         },
         child: RepaintBoundary(child: myControl),

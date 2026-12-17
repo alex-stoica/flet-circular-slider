@@ -36,7 +36,7 @@
 - `round()` in Python returns int, `.round()` in Dart returns int -- but both silently break for
   fractional ranges (e.g. min=0, max=1, divisions=4 produces values 0.25, 0.5, 0.75 which all
   round to 0 or 1).
-- Solution: `_canonical_key` / `_canonicalKey` -- format to 10 decimal places, strip trailing zeros.
+- Solution: `_canonical_key` / `_canonicalKey` -- use round-trip numeric keys.
   Both sides use IEEE 754 doubles and the same `min + i * step` formula, so the raw values match
   exactly and the string formatting produces identical keys.
 

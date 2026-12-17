@@ -62,18 +62,24 @@ class PaintCounter extends CustomPainter {
 }
 
 void main() {
-  testWidgets('changing the arc preserves value and invalidates old gestures', (tester) async {
+  testWidgets('changing the arc preserves value and invalidates old gestures', (
+    tester,
+  ) async {
     final control = RecordingControl();
     await tester.pumpWidget(host(control));
     expect(find.text('50'), findsOneWidget);
-    final old = tester.widget<SleekCircularSlider>(find.byType(SleekCircularSlider));
+    final old = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
     control.properties['angle_range'] = 120.0;
     await tester.pumpWidget(host(control));
     expect(find.text('50'), findsOneWidget);
     old.onChangeStart!(50);
     old.onChangeEnd!(75);
     expect(control.events, isEmpty);
-    final current = tester.widget<SleekCircularSlider>(find.byType(SleekCircularSlider));
+    final current = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
     current.onChangeStart!(50);
     current.onChange!(60);
     control.properties.addAll({'start_angle': 30.0, 'value': 35.0});
@@ -100,16 +106,28 @@ void main() {
 
   testWidgets('tiny divisions emit distinct values', (tester) async {
     final control = RecordingControl();
-    control.properties.addAll({'min': 0.0, 'max': 1e-10, 'value': 0.0, 'divisions': 4});
+    control.properties.addAll({
+      'min': 0.0,
+      'max': 1e-10,
+      'value': 0.0,
+      'divisions': 4,
+    });
     await tester.pumpWidget(host(control));
-    final slider = tester.widget<SleekCircularSlider>(find.byType(SleekCircularSlider));
+    final slider = tester.widget<SleekCircularSlider>(
+      find.byType(SleekCircularSlider),
+    );
     slider.onChangeStart!(0);
     for (final value in [0.0, 2.5e-11, 5e-11, 7.5e-11, 1e-10]) {
       slider.onChange!(value);
     }
     final values = control.events.where((e) => e.startsWith('change:'));
-    expect(values.map((e) => double.parse(e.split(':').last)).toList(),
-        [0.0, 2.5e-11, 5e-11, 7.5e-11, 1e-10]);
+    expect(values.map((e) => double.parse(e.split(':').last)).toList(), [
+      0.0,
+      2.5e-11,
+      5e-11,
+      7.5e-11,
+      1e-10,
+    ]);
   });
 
   testWidgets('gradient colors resolve through Flet', (tester) async {
@@ -119,8 +137,10 @@ void main() {
     final slider = tester.widget<SleekCircularSlider>(
       find.byType(SleekCircularSlider),
     );
-    expect(slider.appearance.customColors!.progressBarColors,
-        [const Color(0xffff0000), const Color(0xff0000ff)]);
+    expect(slider.appearance.customColors!.progressBarColors, [
+      const Color(0xffff0000),
+      const Color(0xff0000ff),
+    ]);
     expect(tester.takeException(), isNull);
   });
   testWidgets('disabling a drag cancels pending events and accepts values', (
@@ -137,7 +157,12 @@ void main() {
     control.properties.addAll({'disabled': true, 'value': 25.0});
     await tester.pumpWidget(host(control));
     await tester.pump(const Duration(milliseconds: 150));
-    expect(control.events.last, 'change:60');
+    expect(control.events, contains('change:60'));
+    expect(control.events, isNot(contains('change:70')));
+    expect(
+      control.events.last,
+      'change_cancel:{"reason":"disabled","value":25.0}',
+    );
     expect(find.text('25'), findsOneWidget);
   });
 
@@ -285,19 +310,50 @@ void main() {
     await tester.pump();
     expect(control.properties['value'], 65.0);
   });
-  testWidgets('cancel restores the value and ignores late callbacks', (tester) async {
+  testWidgets('two gestures without parent rebuild', (tester) async {
+    final control = RecordingControl();
+    await tester.pumpWidget(host(control));
+    final target = find.byType(SleekCircularSlider);
+    final center = tester.getCenter(target);
+    final first = await tester.startGesture(center + const Offset(0, -90));
+    await first.moveTo(center + const Offset(90, 0));
+    await tester.pump();
+    await first.moveTo(center + const Offset(82, -34));
+    await tester.pump();
+    await first.up();
+    await tester.pump();
+    final saved = control.properties['value'];
+    expect(saved, isNot(50.0));
+    final second = await tester.startGesture(center + const Offset(90, 0));
+    await second.moveTo(center + const Offset(0, -90));
+    await tester.pump();
+    await second.moveTo(center + const Offset(-34, -82));
+    await tester.pump();
+    await second.cancel();
+    await tester.pump();
+    expect(control.properties['value'], saved);
+  });
+  testWidgets('cancel restores the value and ignores late callbacks', (
+    tester,
+  ) async {
     final control = RecordingControl(throttle: 100);
     await tester.pumpWidget(host(control));
     final finder = find.byType(SleekCircularSlider);
     final slider = tester.widget<SleekCircularSlider>(finder);
-    final gesture = await tester.startGesture(tester.getCenter(finder) + const Offset(0, -90));
+    final gesture = await tester.startGesture(
+      tester.getCenter(finder) + const Offset(0, -90),
+    );
     await tester.pump(const Duration(milliseconds: 20));
     await gesture.moveBy(const Offset(65, 30));
     await tester.pump();
     await gesture.cancel();
     await tester.pump();
     final count = control.events.length;
-    expect(control.events.last, 'sync:50.0');
+    expect(control.events, contains('sync:50.0'));
+    expect(
+      control.events.last,
+      'change_cancel:{"reason":"pointer","value":50.0}',
+    );
     slider.onChange!(90);
     slider.onChangeEnd!(90);
     await tester.pump(const Duration(milliseconds: 200));

@@ -18,6 +18,14 @@ def build(**kwargs):
 
 
 class PrecisionTests(unittest.TestCase):
+    def test_exact_endpoint_and_mutable_formatter(self):
+        unit = "min"
+        slider = build(min=0, max=1, value=0, divisions=49, label_formatter=lambda v: f"{v:g} {unit}")
+        self.assertEqual(slider.label_map["1"], "1 min")
+        unit = "sec"
+        slider.before_update()
+        self.assertEqual(slider.label_map["1"], "1 sec")
+
     def test_tiny_steps_do_not_collide(self):
         slider = build(min=0, max=1e-10, divisions=4, label_formatter=str)
         self.assertEqual(len(slider.label_map), 5)
@@ -25,7 +33,7 @@ class PrecisionTests(unittest.TestCase):
 
     def test_invalid_geometry(self):
         for options in ({"value": float("nan")}, {"size": float("inf")},
-                        {"handler_size": float("nan")}, {"divisions": True},
+                        {"handler_size": True}, {"handler_size": float("nan")}, {"divisions": True},
                         {"divisions": 1.5}, {"min": -1e308, "max": 1e308},
                         {"min": 0.0, "max": 5e-324, "divisions": 2}):
             with self.subTest(options=options), self.assertRaises(ValueError):
@@ -129,7 +137,7 @@ class LabelFormatterTests(unittest.TestCase):
         def formatter(value):
             calls.append(value)
             return str(value)
-        slider = build(min=0, max=10, divisions=2, label_formatter=formatter)
+        slider = build(min=0, max=10, divisions=2, label_formatter=formatter, cache_labels=True)
         labels = slider.label_map
         slider.value = 5
         slider.before_update()

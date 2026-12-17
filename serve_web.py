@@ -74,7 +74,7 @@ def main():
     class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         daemon_threads = True
 
-    server = ThreadedHTTPServer(("0.0.0.0", args.port), FletHandler)
+    server = ThreadedHTTPServer(("127.0.0.1", args.port), FletHandler)
     coi_status = "OFF" if args.no_coi else "ON"
     print(f"Serving {SERVE_DIR}")
     print(f"  -> http://localhost:{args.port}")

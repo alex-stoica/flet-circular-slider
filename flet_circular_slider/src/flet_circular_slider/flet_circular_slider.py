@@ -80,6 +80,8 @@ class FletCircularSlider(ft.LayoutControl):
     # Events
     on_change: Optional[ControlEventHandler["FletCircularSlider"]] = None
     on_change_start: Optional[ControlEventHandler["FletCircularSlider"]] = None
+    cache_labels: bool = field(default=False, metadata={"skip": True})
+    on_change_cancel: Optional[ControlEventHandler["FletCircularSlider"]] = None
     on_change_end: Optional[ControlEventHandler["FletCircularSlider"]] = None
 
     _valid_weights = frozenset({
@@ -119,7 +121,7 @@ class FletCircularSlider(ft.LayoutControl):
         for attr in ("progress_bar_width", "track_width", "handler_size", "shadow_width",
                      "inner_text_size", "top_label_size", "bottom_label_size"):
             v = getattr(self, attr)
-            if v is not None and (not math.isfinite(v) or v <= 0):
+            if v is not None and (type(v) not in (int, float) or not math.isfinite(v) or v <= 0):
                 raise ValueError(f"{attr} must be positive, got {v}")
 
         if self.change_throttle_ms is not None and (type(self.change_throttle_ms) is not int or self.change_throttle_ms <= 0):
@@ -148,7 +150,7 @@ class FletCircularSlider(ft.LayoutControl):
         if self.label_formatter is not None:
             if self.divisions is not None and self.divisions > 0:
                 cache_key = (self.min, self.max, self.divisions)
-                if (getattr(self, "_label_cache_key", None) == cache_key
+                if (self.cache_labels and getattr(self, "_label_cache_key", None) == cache_key
                         and getattr(self, "_label_cache_fn", None) is self.label_formatter
                         and self.label_map is generated and generated is not None):
                     return
