@@ -12,12 +12,13 @@ class BackendStub implements FletBackend {
 }
 
 class RecordingControl extends Control {
+  static final _backend = BackendStub();
   final events = <String>[];
   RecordingControl({int? throttle})
     : super(
         id: 1,
         type: 'flet_circular_slider',
-        backend: BackendStub(),
+        backend: _backend,
         properties: {
           'value': 50.0,
           'size': 200.0,
