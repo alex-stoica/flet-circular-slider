@@ -153,6 +153,15 @@ class LabelFormatterTests(unittest.TestCase):
         slider.before_update()
         self.assertEqual(slider.label_map["20"], "20h")
 
+    def test_identical_refreshes_keep_generated_map(self):
+        unit = "min"
+        slider = build(min=0, max=10, divisions=2, label_formatter=lambda v: f"{v:g} {unit}")
+        slider.before_update()
+        slider.before_update()
+        unit = "sec"
+        slider.before_update()
+        self.assertEqual(slider.label_map["5"], "5 sec")
+
     def test_manual_map_still_conflicts_after_generation(self):
         slider = build(divisions=2, label_formatter=str)
         slider.label_map = {"0": "manual"}

@@ -168,7 +168,7 @@ class FletCircularSlider(ft.LayoutControl):
                             f"label_formatter raised {type(exc).__name__} for value {val}: {exc}"
                         ) from exc
                 self.label_map = labels
-                self._generated_label_map = labels
+                self._generated_label_map = self.label_map
                 self._label_cache_key = cache_key
                 self._label_cache_fn = self.label_formatter
             else:
