@@ -130,6 +130,21 @@ void main() {
     ]);
   });
 
+  for (final side in ['start', 'end']) {
+    testWidgets('a single $side color paints a solid arc', (tester) async {
+      final control = RecordingControl();
+      control.properties['progress_bar_${side}_color'] = '#ff0000';
+      await tester.pumpWidget(host(control));
+      final slider = tester.widget<SleekCircularSlider>(
+        find.byType(SleekCircularSlider),
+      );
+      expect(slider.appearance.customColors!.progressBarColors, [
+        const Color(0xffff0000),
+        const Color(0xffff0000),
+      ]);
+    });
+  }
+
   testWidgets('gradient colors resolve through Flet', (tester) async {
     final control = RecordingControl();
     control.properties['progress_bar_colors'] = ['#ff0000', '#0000ff'];

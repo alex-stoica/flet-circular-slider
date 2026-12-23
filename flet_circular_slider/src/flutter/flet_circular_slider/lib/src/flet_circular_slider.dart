@@ -170,8 +170,8 @@ class _FletCircularSliderControlState extends State<FletCircularSliderControl> {
     } else {
       Color? sc = widget.control.getColor("progress_bar_start_color", context);
       Color? ec = widget.control.getColor("progress_bar_end_color", context);
-      if (sc != null && ec != null) {
-        progressBarColors = [sc, ec];
+      if (sc != null || ec != null) {
+        progressBarColors = [sc ?? ec!, ec ?? sc!];
       } else {
         progressBarColors = [const Color(0xFF1E003B), const Color(0xFFEC008A), const Color(0xFF6285DA)];
       }
