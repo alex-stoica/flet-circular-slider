@@ -19,8 +19,8 @@ jobs:
           python-version: "3.13"
       - run: |
           python -m pip install build
-          python -m build --wheel --outdir dist flet_circular_slider
+          python -I -m build --outdir dist flet_circular_slider
           test -f "dist/flet_circular_slider-${GITHUB_REF_NAME#v}-py3-none-any.whl"
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.whl --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
